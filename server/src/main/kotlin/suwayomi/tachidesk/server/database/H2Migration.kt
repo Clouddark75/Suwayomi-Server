@@ -40,8 +40,9 @@ object H2Migration {
         rootDir: String,
         h2Old: String,
         h2New: String,
+        databaseDir: String = rootDir,
     ) {
-        val dbBase = "$rootDir/database"
+        val dbBase = "$databaseDir/database"
         val mvStore = Path("$dbBase.mv.db")
         if (mvStore.notExists()) {
             logger.info { "No H2 database found. Skipping migration." }
@@ -80,10 +81,10 @@ object H2Migration {
         )
 
         // Delete attempted migration if failed previously
-        val newDatabase = Path(rootDir, "database.${h2New.substringAfterLast('.')}.mv.db")
+        val newDatabase = Path(databaseDir, "database.${h2New.substringAfterLast('.')}.mv.db")
         newDatabase.deleteIfExists()
 
-        val modifiedNewDatabase = Path(rootDir, "database.${h2Old.substringAfterLast('.')}.modified.${h2New.substringAfterLast('.')}.mv.db")
+        val modifiedNewDatabase = Path(databaseDir, "database.${h2Old.substringAfterLast('.')}.modified.${h2New.substringAfterLast('.')}.mv.db")
         modifiedNewDatabase.deleteIfExists()
 
         runMigrationTool(
