@@ -83,6 +83,9 @@ server.excludeEntryWithUnreadChapters = true
 server.autoDownloadNewChaptersLimit = 0
 server.autoDownloadIgnoreReUploads = false
 server.downloadConversions = {}
+server.downloadChaptersInParallel = 4
+server.rateLimitEnabled = false
+server.disableCoverLoadingWhileBrowsing = false
 ```
 - `server.downloadAsCbz = true` configures Suwayomi to automatically compress chapters into CBZ.
 - `server.downloadsPath = ""` the path where manga downloads will be stored, if the value is empty, the default directory `downloads` inside [the data directory](https://github.com/Suwayomi/Suwayomi-Server/wiki/The-Data-Directory) will be used. If you are on Windows the slashes `\` needs to be doubled(`\\`) or replaced with `/`
@@ -117,7 +120,9 @@ server.downloadConversions = {}
   
   This is an example curl command for what Suwayomi-Server will send to the conversion url: `curl -X POST "http://localhost:9999/convert" -F "image=@cat.png;type=image/png"`
 - `server.serveConversions = {}` configures optional image conversions before serving the image to the client. It follows the same format as `server.downloadConversions`. **Deprecated:** now per-user.
-
+- `server.downloadChaptersInParallel = 4` sets how many chapters of the same source are downloaded at the same time. Range: 1 <= n <= 32. Higher values are faster, but make more simultaneous requests to the source.
+- `server.rateLimitEnabled = false` controls if the rate limits that sources/extensions define for their requests are applied (this also affects tracker requests that use the same mechanism). Disabled by default; enable it in case a source starts blocking or throttling you.
+- `server.disableCoverLoadingWhileBrowsing = false` stops Suwayomi from downloading covers of titles that are not in the library (e.g., while browsing a source), to save data. Covers that are already cached and covers of library titles are still shown.
 
 ### Updater
 ```
@@ -176,7 +181,7 @@ server.extensionStores = []
 server.maxSourcesInParallel = 6
 ```
 - `server.extensionStores` is a list of extension stores (previously called repositories) for custom sources. Uses the same format as Mihon; each entry is expected to be a string URL pointing to a JSON or PROTOBUF file representing the repository.
-- `server.maxSourcesInParallel = 6` sets how many sources can do requests (updates, downloads) in parallel. Updates/downloads are grouped by source and all mangas of a source are updated/downloaded synchronously. Range: 1 <= n <= 20.
+- `server.maxSourcesInParallel = 6` sets how many sources can do requests (updates, downloads) in parallel. Updates/downloads are grouped by source; all mangas of a source are updated synchronously, and chapters of a source are downloaded in parallel according to `server.downloadChaptersInParallel`. Range: 1 <= n <= 20.
 
 ### Backup
 ```
@@ -270,6 +275,7 @@ server.koreaderSyncStrategyBackward = DISABLED # PROMPT, KEEP_LOCAL, KEEP_REMOTE
 ```
 server.databaseType = H2 # H2, POSTGRESQL
 server.databaseUrl = "postgresql://localhost:5432/suwayomi"
+server.databasePath = ""
 server.databaseUsername = ""
 server.databasePassword = ""
 server.databaseSchema = "suwayomi"
@@ -278,6 +284,7 @@ server.hikariMaxPoolSize = 6
 ```
 - `server.databaseType` chooses which type of database to use. [H2](https://en.wikipedia.org/wiki/H2_Database_Engine) is the default; it is a simple file-based database for Java applications. Since it is only based on files without a server process, file corruption can be common when the server is not shut down properly. [PostgreSQL](https://en.wikipedia.org/wiki/PostgreSQL) is a popular cross-platform, stable database. To use PostgreSQL, you need to run an instance yourself.
 - `server.databaseUrl` the URL where to find the PostgreSQL server, including the database name.
+- `server.databasePath` the folder in which the H2 database files (`database.mv.db`) are stored and loaded from. By default (empty) the data directory is used. The folder gets created if it does not exist; already existing database files are **not** moved automatically, move `database.mv.db` to the new folder before changing the setting. Only used for the database type `H2`.
 - `server.databaseUsername` the username with which to authenticate at the PostgreSQL instance.
 - `server.databasePassword` the username with which to authenticate at the PostgreSQL instance.
 - `server.databaseSchema` the name of the database schema that is going to be used
@@ -334,3 +341,5 @@ For example:
 java -Dsuwayomi.tachidesk.config.server.rootDir="/path/to/data/directory" -jar Suwayomi-Server-v0.X.Y-rXXXX.jar
 ```
 
+## Temporary files
+Temporary files (e.g., chapter images that are being downloaded, cached thumbnails, extension downloads, the WebUI download) are stored in the `temp` folder inside of the data directory (see above) instead of the temp folder of the operating system (e.g., `/tmp` on Linux or `AppData/Local/Temp` on Windows). The content of this folder can be deleted while the server is not running.
