@@ -85,6 +85,7 @@ private fun migrateH2DatabaseToV24240(applicationDirs: ApplicationDirs) {
         applicationDirs.dataRoot,
         "1.4.200",
         "2.4.240",
+        databaseDir = applicationDirs.databaseRoot,
     )
 }
 
