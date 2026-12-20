@@ -28,6 +28,7 @@ import suwayomi.tachidesk.server.util.ExitCode
 import suwayomi.tachidesk.server.util.shutdownApp
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.File
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,8 +39,14 @@ object DBManager {
     @Volatile
     private var hikariDataSource: HikariDataSource? = null
 
-    private fun createHikariDataSource(): HikariDataSource {
+    private fun h2JdbcUrl(): String {
         val applicationDirs = Injekt.get<ApplicationDirs>()
+        File(applicationDirs.databaseRoot).mkdirs()
+
+        return "jdbc:h2:${applicationDirs.databaseFile}"
+    }
+
+    private fun createHikariDataSource(): HikariDataSource {
         val config =
             HikariConfig().apply {
                 when (serverConfig.databaseType.value) {
@@ -54,7 +61,7 @@ object DBManager {
                     }
 
                     DatabaseType.H2 -> {
-                        jdbcUrl = "jdbc:h2:${applicationDirs.dataRoot}/database"
+                        jdbcUrl = h2JdbcUrl()
                         driverClassName = "org.h2.Driver"
                         // H2 specific optimizations
                         addDataSourceProperty("cachePrepStmts", "true")
@@ -121,7 +128,7 @@ object DBManager {
 
                 DatabaseType.H2 -> {
                     Database.connect(
-                        "jdbc:h2:${Injekt.get<ApplicationDirs>().dataRoot}/database",
+                        h2JdbcUrl(),
                         "org.h2.Driver",
                         databaseConfig = dbConfig,
                     )
