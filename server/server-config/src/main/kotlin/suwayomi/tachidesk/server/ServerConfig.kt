@@ -880,6 +880,18 @@ class ServerConfig(
         excludeFromBackup = true,
     )
 
+    val databasePath: MutableStateFlow<String> by PathSetting(
+        protoNumber = 104,
+        group = SettingGroup.DATABASE,
+        privacySafe = false,
+        defaultValue = "",
+        excludeFromBackup = true,
+        description =
+            "Folder in which the H2 database files (database.mv.db) are stored/loaded from. " +
+                "Empty uses the data folder of Suwayomi. Only used for the database type H2. " +
+                "The folder gets created in case it does not exist, existing database files are not moved automatically",
+    )
+
     val databaseUsername: MutableStateFlow<String> by StringSetting(
         protoNumber = 71,
         group = SettingGroup.DATABASE,
