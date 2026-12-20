@@ -86,7 +86,8 @@ private val logger = KotlinLogging.logger {}
 
 class ApplicationDirs(
     val dataRoot: String = ApplicationRootDir,
-    val tempRoot: String = "${System.getProperty("java.io.tmpdir")}/Tachidesk",
+    // temporary files are stored inside of the data folder instead of the temp folder of the OS (e.g., /tmp)
+    val tempRoot: String = "$dataRoot/temp",
 ) {
     val extensionsRoot = "$dataRoot/extensions"
     val downloadsRoot
@@ -107,6 +108,14 @@ class ApplicationDirs(
         get() = "$downloadsRoot/mangas"
 
     val cacheDir = "$dataRoot/cache"
+
+    /** Folder of the (H2) database files, [dataRoot] unless configured otherwise */
+    val databaseRoot: String
+        get() = serverConfig.databasePath.value.ifBlank { dataRoot }
+
+    /** Path of the H2 database without file extension */
+    val databaseFile: String
+        get() = File(databaseRoot, "database").absolutePath
 }
 
 @Suppress("DEPRECATION")
@@ -135,6 +144,7 @@ data class DatabaseSettings(
     val databaseSchema: String,
     val useHikariConnectionPool: Boolean,
     val hikariMaxPoolSize: Int,
+    val databasePath: String,
 )
 
 data class AuthSettings(
@@ -185,6 +195,16 @@ fun applicationSetup() {
 
     // Application dirs
     val applicationDirs = ApplicationDirs()
+
+    // Keep all temporary files inside of the data folder (also the ones created by libraries/extensions via
+    // File.createTempFile & co.). Has to be done before anything uses the temp dir, since the JDK caches its location.
+    File(applicationDirs.tempRoot).mkdirs()
+    System.setProperty("java.io.tmpdir", File(applicationDirs.tempRoot).absolutePath)
+    // the temp dir is not cleaned up by the OS anymore, thus, remove leftovers of previous runs (e.g., after a crash)
+    File(applicationDirs.tempRoot)
+        .listFiles { file -> listOf("Tachidesk", "tachidesk_network_cache", "cef", "conversion").any { file.name.startsWith(it) } }
+        .orEmpty()
+        .forEach { it.deleteRecursively() }
 
     initLoggerConfig(
         applicationDirs.dataRoot,
@@ -239,9 +259,11 @@ fun applicationSetup() {
     // make dirs we need
     listOf(
         applicationDirs.dataRoot,
+        applicationDirs.tempRoot,
         applicationDirs.extensionsRoot,
         applicationDirs.extensionsRoot + "/icon",
         applicationDirs.tempThumbnailCacheRoot,
+        applicationDirs.tempMangaCacheRoot,
         applicationDirs.downloadsRoot,
         applicationDirs.localMangaRoot,
     ).forEach { File(it).mkdirs() }
@@ -373,6 +395,7 @@ fun applicationSetup() {
             serverConfig.databaseSchema,
             serverConfig.useHikariConnectionPool,
             serverConfig.hikariMaxPoolSize,
+            serverConfig.databasePath,
         ) { vargs ->
             DatabaseSettings(
                 databaseType = vargs[0] as DatabaseType,
@@ -382,11 +405,12 @@ fun applicationSetup() {
                 databaseSchema = vargs[4] as String,
                 useHikariConnectionPool = vargs[5] as Boolean,
                 hikariMaxPoolSize = vargs[6] as Int,
+                databasePath = vargs[7] as String,
             )
         }.distinctUntilChanged(),
-        { (databaseType, databaseUrl, _databaseUsername, _databasePassword, databaseSchema, hikariCp, hikariMaxPoolSize) ->
+        { (databaseType, databaseUrl, _databaseUsername, _databasePassword, databaseSchema, hikariCp, hikariMaxPoolSize, databasePath) ->
             logger.info {
-                "Database changed - type=$databaseType url=$databaseUrl, username=[REDACTED], password=[REDACTED], schema=$databaseSchema, hikaricp=$hikariCp, hikariMaxPoolSize=$hikariMaxPoolSize"
+                "Database changed - type=$databaseType url=$databaseUrl, username=[REDACTED], password=[REDACTED], schema=$databaseSchema, hikaricp=$hikariCp, hikariMaxPoolSize=$hikariMaxPoolSize, path=$databasePath"
             }
             databaseUp()
 
