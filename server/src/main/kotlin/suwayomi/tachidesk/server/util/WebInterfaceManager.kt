@@ -72,7 +72,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 private val applicationDirs: ApplicationDirs by injectLazy()
-private val tmpDir = System.getProperty("java.io.tmpdir")
+private val tmpDir: String
+    get() = applicationDirs.tempRoot
 
 private fun ByteArray.toHex(): String = joinToString(separator = "") { eachByte -> "%02x".format(eachByte) }
 
